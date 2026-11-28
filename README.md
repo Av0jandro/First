@@ -13,6 +13,10 @@ description, type and tag, and the running **Remaining** balance and
 
 Everything runs in your browser. Your bank data is never uploaded anywhere.
 
+> This repository also contains **Script Breakdown** (`breakdown/`): import a
+> screenplay and get a production breakdown, shooting schedule, Day out of Days
+> and budget. Open `breakdown/index.html`; see [breakdown/README.md](breakdown/README.md).
+
 ## Getting started
 
 1. Download this repository (green **Code** button → **Download ZIP**) and unzip it.

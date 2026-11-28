@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Script Breakdown</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Breakdown</h1>
+      <input id="project-title" class="title-input" placeholder="Untitled project" aria-label="Project title">
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="actions">
+      <button id="btn-import" class="primary">Import script</button>
+      <button id="btn-export">Export Excel</button>
+      <details class="menu">
+        <summary aria-label="More">⋯</summary>
+        <div class="menu-items">
+          <button id="btn-paste">Paste script text…</button>
+          <button id="btn-sample">Load sample script</button>
+          <button id="btn-print-sheets">Print breakdown sheets</button>
+          <button id="btn-print-view">Print this view</button>
+          <button id="btn-save">Download project file</button>
+          <button id="btn-open">Open project file…</button>
+          <button id="btn-clear" class="danger">Close project</button>
+        </div>
+      </details>
+    </div>
+    <input type="file" id="file-script" accept=".fountain,.spmd,.txt,.fdx,.pdf,.docx" hidden>
+    <input type="file" id="file-project" accept=".json" hidden>
+  </header>
+
+  <main>
+    <section id="empty" class="empty" hidden>
+      <h2>Break down a script</h2>
+      <p>Import a screenplay and every scene is broken down for you: cast, background, props, vehicles, stunts, effects, wardrobe, makeup and more. Then build a shooting schedule, a Day out of Days and a budget from it.</p>
+      <p class="muted">Reads PDF (with selectable text), Final Draft (.fdx), Fountain, Word (.docx) and plain text.</p>
+      <div class="empty-actions">
+        <button class="primary" data-click="btn-import">Import script</button>
+        <button data-click="btn-paste">Paste script text</button>
+        <button data-click="btn-sample">Try the sample script</button>
+      </div>
+      <p class="muted small">Everything stays in this browser. Nothing is uploaded anywhere.</p>
+    </section>
+
+    <section id="project" hidden>
+      <nav class="tabs" id="tabs" aria-label="Views">
+        <button data-view="breakdown">Breakdown</button>
+        <button data-view="elements">Elements</button>
+        <button data-view="schedule">Schedule</button>
+        <button data-view="dood">Day out of Days</button>
+        <button data-view="budget">Budget</button>
+      </nav>
+
+      <!-- Breakdown -->
+      <div class="view" id="view-breakdown">
+        <div class="bd-layout">
+          <aside class="scene-list">
+            <input type="search" id="scene-search" placeholder="Find scene, set or element…">
+            <div id="scene-list"></div>
+          </aside>
+          <article class="sheet" id="sheet"></article>
+        </div>
+      </div>
+
+      <!-- Elements -->
+      <div class="view" id="view-elements">
+        <div class="toolbar">
+          <select id="el-filter-cat"></select>
+          <input type="search" id="el-search" placeholder="Search elements…">
+          <span class="muted small" id="el-count"></span>
+        </div>
+        <div class="table-wrap"><table class="grid" id="el-table"></table></div>
+      </div>
+
+      <!-- Schedule -->
+      <div class="view" id="view-schedule">
+        <div class="toolbar wrap">
+          <label>Pages per day <input id="set-ppd" size="5"></label>
+          <label>Max locations per day <input id="set-maxloc" type="number" min="1" max="6" style="width:4em"></label>
+          <label>Shoot days per week
+            <select id="set-dpw"><option>5</option><option>6</option><option>4</option><option>7</option></select>
+          </label>
+          <label>First shoot day <input id="set-start" type="date"></label>
+          <button id="btn-autoschedule" class="primary">Auto-schedule</button>
+          <button id="btn-addday">+ Add day</button>
+        </div>
+        <p class="muted small">Drag strips between days to change the order. Scenes at the same location and time of day are grouped; day and night work are kept on separate days.</p>
+        <div id="board"></div>
+      </div>
+
+      <!-- Day out of Days -->
+      <div class="view" id="view-dood">
+        <p class="muted small">SW start work · W work · WF work finish · SWF start-work-finish · H hold (paid, not working) · PW pick up after a drop. Change the shoot order on the Schedule tab.</p>
+        <div class="table-wrap"><table class="grid dood" id="dood"></table></div>
+      </div>
+
+      <!-- Budget -->
+      <div class="view" id="view-budget">
+        <div class="summary" id="budget-summary"></div>
+        <div class="budget-panels">
+          <details class="panel" id="budget-settings">
+            <summary>Assumptions</summary>
+            <div class="form-grid" id="budget-settings-form"></div>
+          </details>
+          <details class="panel">
+            <summary>Rates by category</summary>
+            <p class="muted small">Used for every element of that category, unless you change a line's rate below. Example rates for a low-budget independent feature: replace them with yours.</p>
+            <div class="form-grid" id="budget-rates"></div>
+          </details>
+        </div>
+        <div class="table-wrap"><table class="grid budget" id="budget-table"></table></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Tagging popover -->
+  <div id="tagger" class="tagger" hidden></div>
+
+  <!-- Paste dialog -->
+  <dialog id="dlg-paste">
+    <form method="dialog">
+      <h2>Paste script text</h2>
+      <p class="muted small">Paste the screenplay (Fountain or plain text). Scene headings start with INT. or EXT.; character names are in capitals on their own line before the dialogue.</p>
+      <textarea id="paste-text" rows="18" spellcheck="false"></textarea>
+      <div class="dialog-actions">
+        <button value="cancel">Cancel</button>
+        <button value="ok" class="primary">Break it down</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Print area -->
+  <div id="print-area"></div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="../vendor/xlsx.full.min.js"></script>
+  <script src="js/script.js"></script>
+  <script src="js/elements.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/budget.js"></script>
+  <script src="js/sample.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
