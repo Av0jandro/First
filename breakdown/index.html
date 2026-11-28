@@ -47,6 +47,10 @@
     </section>
 
     <section id="project" hidden>
+      <div class="banner" id="sample-banner" hidden>
+        <span>This is a sample script, <b>Night Shift</b>, so you can see how the breakdown works. Import your own script to start.</span>
+        <button class="primary" data-click="btn-import">Import script</button>
+      </div>
       <nav class="tabs" id="tabs" aria-label="Views">
         <button data-view="breakdown">Breakdown</button>
         <button data-view="elements">Elements</button>
@@ -129,6 +133,17 @@
       <div class="dialog-actions">
         <button value="cancel">Cancel</button>
         <button value="ok" class="primary">Break it down</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirmation dialog -->
+  <dialog id="dlg-confirm">
+    <form method="dialog">
+      <p id="confirm-text"></p>
+      <div class="dialog-actions">
+        <button value="cancel">Cancel</button>
+        <button value="ok" class="primary" id="confirm-yes">OK</button>
       </div>
     </form>
   </dialog>

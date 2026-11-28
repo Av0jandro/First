@@ -109,3 +109,10 @@ js/sample.js    the sample script (same text as samples/night-shift.fountain)
 ```
 
 Tests (Node 18+), from the repository root: `npm test`.
+
+### claude.ai artifact version
+
+The same app runs as a claude.ai artifact. `node breakdown/tools/build-artifact.js <dir>`
+builds the files to publish (page with the stylesheet inlined, `js/`, `vendor/`).
+Inside an artifact, files are saved through the artifact's download capability,
+printing is hidden (artifacts can't print), and confirmations use the page's own dialog.

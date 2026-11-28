@@ -60,7 +60,26 @@
     toastTimer = setTimeout(function () { t.hidden = true; }, 4500);
   }
 
+  // Inside a claude.ai artifact, files are offered through the `downloads`
+  // capability (plain download links don't work there); elsewhere a link is used.
+  var savesP = null;
+  function inArtifact() { return !!(window.claude && typeof window.claude.use === 'function'); }
+  function saver() {
+    if (!savesP) savesP = Promise.resolve(window.claude.use('downloads')).catch(function () { return null; });
+    return savesP;
+  }
+
   function download(name, blob) {
+    if (inArtifact()) {
+      saver().then(function (d) {
+        if (!d) { toast('Saving files is not available in this view. Open the artifact on claude.ai in a browser to save it.'); return; }
+        return d.save({ filename: name, data: blob }).then(function () { toast('Saved ' + name + '.'); }, function (err) {
+          if (err && err.code === 'declined') return;
+          toast('Could not save ' + name + ': ' + ((err && (err.message || err.code)) || 'unknown error') + '.');
+        });
+      });
+      return;
+    }
     var a = el('a', { href: URL.createObjectURL(blob), download: name });
     document.body.appendChild(a);
     a.click();
@@ -237,6 +256,7 @@
     renderStats();
     if (!has) { $('#project-title').value = ''; return; }
     if ($('#project-title') !== document.activeElement) $('#project-title').value = project.title || '';
+    $('#sample-banner').hidden = !project.sample;
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
       b.classList.toggle('active', b.getAttribute('data-view') === ui.view);
     });
@@ -558,7 +578,7 @@
           el('td', { class: 'num', text: costByEl[elx.id] ? money(costByEl[elx.id]) : '' }),
           el('td', null, extra, ' ', merge, ' ', el('button', {
             class: 'icon', text: 'Delete', title: 'Remove from every scene',
-            onclick: function () { if (confirm('Remove “' + elx.name + '” from every scene?')) { deleteElement(elx.id); commit(); } }
+            onclick: function () { ask('Remove “' + elx.name + '” from every scene?', 'Remove', function () { deleteElement(elx.id); commit(); }); }
           }))
         ));
       });
@@ -930,17 +950,24 @@
   function decodeText(buf) {
     var bytes = new Uint8Array(buf);
     var text = new TextDecoder('utf-8').decode(bytes);
-    if (text.indexOf('�') >= 0) {
+    if (text.indexOf('\uFFFD') >= 0) {
       try { text = new TextDecoder('windows-1252').decode(bytes); } catch (e) { /* keep utf-8 */ }
     }
     return text.replace(/^﻿/, '');
   }
 
+  // pdf.js lives next to SheetJS (../vendor/ in the repository, vendor/ in the artifact).
+  function vendorDir() {
+    var tag = document.querySelector('script[src*="xlsx.full.min.js"]');
+    return tag ? tag.getAttribute('src').replace(/xlsx\.full\.min\.js.*$/, '') : '../vendor/';
+  }
+
   function pdfPages(buf) {
+    var dir = vendorDir();
     var ready = window.pdfjsLib ? Promise.resolve()
       // Loading the worker as a normal script lets pdf.js run without a Web Worker,
       // which also works when the app is opened straight from disk (file://).
-      : loadScript('../vendor/pdf.worker.min.js').then(function () { return loadScript('../vendor/pdf.min.js'); });
+      : loadScript(dir + 'pdf.worker.min.js').then(function () { return loadScript(dir + 'pdf.min.js'); });
     return ready.then(function () {
       return window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
     }).then(function (pdf) {
@@ -986,12 +1013,19 @@
     });
   }
 
-  function startProject(parsed, fileName) {
+  function startProject(parsed, fileName, opts) {
     if (!parsed.scenes.length) {
       throw new Error('No scene headings found. Scene headings must start with INT. or EXT. (for example “INT. KITCHEN - DAY”).');
     }
-    if (project && !confirm('Replace the current project “' + project.title + '” with this script? Download the project file first if you want to keep it.')) return;
+    opts = opts || {};
+    if (project && !project.sample && !opts.confirmed) {
+      ask('Replace the current project “' + project.title + '” with this script? Download the project file first if you want to keep it.', 'Replace', function () {
+        startProject(parsed, fileName, Object.assign({}, opts, { confirmed: true }));
+      });
+      return;
+    }
     project = newProject(parsed, fileName);
+    if (opts.sample) project.sample = true;
     ui.view = 'breakdown';
     ui.scene = project.scenes[0].id;
     ui.openAcc = {};
@@ -1217,7 +1251,7 @@
     });
     $('#btn-sample').addEventListener('click', function () {
       closeMenu();
-      try { startProject(SP.parseText(SAMPLE_SCRIPT), 'Night Shift (sample)'); } catch (err) { toast(err.message); }
+      try { startProject(SP.parseText(SAMPLE_SCRIPT), 'Night Shift (sample)', { sample: true }); } catch (err) { toast(err.message); }
     });
     $('#btn-print-sheets').addEventListener('click', function () { closeMenu(); printSheets(); });
     $('#btn-print-view').addEventListener('click', function () {
@@ -1239,19 +1273,24 @@
       readFile(f).then(function (buf) {
         var p = JSON.parse(decodeText(buf));
         if (!p || !Array.isArray(p.scenes) || !p.elements) throw new Error('not a breakdown project file');
-        if (project && !confirm('Replace the current project with “' + (p.title || f.name) + '”?')) return;
-        project = normalizeProject(p);
-        ui.scene = null;
-        commit();
-        toast('Opened ' + (project.title || f.name) + '.');
+        var open = function () {
+          project = normalizeProject(p);
+          delete project.sample;
+          ui.scene = null;
+          commit();
+          toast('Opened ' + (project.title || f.name) + '.');
+        };
+        if (project && !project.sample) ask('Replace the current project with “' + (p.title || f.name) + '”?', 'Replace', open);
+        else open();
       }).catch(function (err) { toast('Could not open ' + f.name + ': ' + err.message); });
     });
     $('#btn-clear').addEventListener('click', function () {
       closeMenu();
       if (!project) return;
-      if (!confirm('Close “' + project.title + '”? It is removed from this browser. Download the project file first if you want to keep it.')) return;
-      project = null;
-      commit();
+      ask('Close “' + project.title + '”? It is removed from this browser. Download the project file first if you want to keep it.', 'Close project', function () {
+        project = null;
+        commit();
+      });
     });
     $('#project-title').addEventListener('change', function (e) { if (project) { project.title = e.target.value.trim(); save(); } });
 
@@ -1297,11 +1336,14 @@
     $('#set-dpw').addEventListener('change', function (e) { project.settings.daysPerWeek = parseInt(e.target.value, 10) || 5; commit(); });
     $('#set-start').addEventListener('change', function (e) { project.settings.startDate = e.target.value; commit(); });
     $('#btn-autoschedule').addEventListener('click', function () {
-      if (project.schedule.days.length && !confirm('Replace the current schedule with a new automatic one?')) return;
-      project.schedule = SC.autoSchedule(project.scenes, project.settings);
-      project.schedule.days.forEach(function (d) { d.id = 'd' + (project.nextId++); });
-      commit();
-      toast(project.schedule.days.length + ' shoot days.');
+      var go = function () {
+        project.schedule = SC.autoSchedule(project.scenes, project.settings);
+        project.schedule.days.forEach(function (d) { d.id = 'd' + (project.nextId++); });
+        commit();
+        toast(project.schedule.days.length + ' shoot days.');
+      };
+      if (project.schedule.days.length) ask('Replace the current schedule with a new automatic one? Changes you made to the order are lost.', 'Replace schedule', go);
+      else go();
     });
     $('#btn-addday').addEventListener('click', function () {
       project.schedule.days.push({ id: newId('d'), entries: [] });
@@ -1310,6 +1352,29 @@
     setupDragAndDrop();
   }
 
+  function ask(message, yesLabel, onYes) {
+    var dlg = $('#dlg-confirm');
+    $('#confirm-text').textContent = message;
+    $('#confirm-yes').textContent = yesLabel || 'OK';
+    dlg.returnValue = '';
+    dlg.onclose = function () { if (dlg.returnValue === 'ok') onYes(); };
+    dlg.showModal();
+  }
+
   wire();
+  if (inArtifact()) {
+    // Printing is not available inside an artifact; Excel export covers it.
+    $('#btn-print-sheets').hidden = true;
+    $('#btn-print-view').hidden = true;
+  }
+  if (!project) {
+    // Open on the sample so the tool shows what it does; importing replaces it without asking.
+    try {
+      project = newProject(SP.parseText(SAMPLE_SCRIPT), 'Night Shift (sample)');
+      project.sample = true;
+      ui.scene = project.scenes[0].id;
+      save();
+    } catch (e) { project = null; }
+  }
   render();
 })();
