@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Word Book</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Word Book</h1>
+      <span class="muted small" id="stats"></span>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="lookup" aria-selected="true">Look up</button>
+      <button role="tab" data-tab="bank" aria-selected="false">My words <span class="count" id="bank-count"></span></button>
+      <button role="tab" data-tab="write" aria-selected="false">Write</button>
+    </nav>
+    <details class="menu">
+      <summary aria-label="More">⋯</summary>
+      <div class="menu-items">
+        <button id="export">Download backup</button>
+        <button id="import">Restore backup…</button>
+        <button id="clear-history" class="danger">Clear lookup history</button>
+      </div>
+    </details>
+    <input type="file" id="import-file" accept=".json,application/json" hidden>
+  </header>
+
+  <main>
+    <!-- LOOK UP -->
+    <section id="tab-lookup" class="tab-panel">
+      <form id="search" class="search" autocomplete="off">
+        <input id="q" type="search" placeholder="Look up a word…" aria-label="Word" autofocus spellcheck="false">
+        <button class="primary" type="submit">Look up</button>
+      </form>
+      <div class="lookup-grid">
+        <div>
+          <div id="result" class="result" hidden></div>
+          <div id="result-empty" class="empty">
+            <h2>Look up any English word</h2>
+            <p class="muted">Every word you look up is kept in your history. Save the ones you like to
+              <b>My words</b>, and the <b>Write</b> tab will point out places in your writing where they fit.</p>
+          </div>
+        </div>
+        <aside class="side">
+          <div id="candidates" class="panel" hidden>
+            <h3>Keep coming back to these?</h3>
+            <p class="muted small">You've looked these up more than once. Save them so they show up when you write.</p>
+            <ul id="candidate-list" class="plain"></ul>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Looked up</h3>
+              <select id="history-sort" aria-label="Sort history">
+                <option value="recent">Recent</option>
+                <option value="count">Most often</option>
+                <option value="az">A–Z</option>
+              </select>
+            </div>
+            <ul id="history" class="plain history"></ul>
+            <p id="history-empty" class="muted small">Nothing yet.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- MY WORDS -->
+    <section id="tab-bank" class="tab-panel" hidden>
+      <div class="toolbar">
+        <input id="bank-filter" type="search" placeholder="Filter my words…" aria-label="Filter">
+        <select id="bank-sort" aria-label="Sort my words">
+          <option value="recent">Recently saved</option>
+          <option value="az">A–Z</option>
+          <option value="unused">Not used yet first</option>
+          <option value="used">Most used</option>
+        </select>
+      </div>
+      <div id="bank" class="bank"></div>
+      <div id="bank-empty" class="empty">
+        <h2>No saved words yet</h2>
+        <p class="muted">Look up a word and press <b>☆ Save to my words</b>. You choose the everyday words
+          it can stand in for, and Word Book suggests it when you write one of them.</p>
+      </div>
+    </section>
+
+    <!-- WRITE -->
+    <section id="tab-write" class="tab-panel" hidden>
+      <div class="write-grid">
+        <div class="editor-wrap">
+          <div class="editor-bar">
+            <span class="muted small" id="word-count"></span>
+            <span class="actions">
+              <button id="copy-draft">Copy text</button>
+              <button id="clear-draft">Clear</button>
+            </span>
+          </div>
+          <div class="editor">
+            <div id="backdrop" class="backdrop" aria-hidden="true"></div>
+            <textarea id="draft" spellcheck="true" placeholder="Write or paste your text here. Words that one of your saved words could replace are underlined."></textarea>
+          </div>
+        </div>
+        <aside class="side">
+          <div class="panel">
+            <h3>Your words that fit</h3>
+            <p id="fits-empty" class="muted small"></p>
+            <ul id="fits" class="plain fits"></ul>
+          </div>
+          <div class="panel" id="present-panel" hidden>
+            <h3>Already in this text</h3>
+            <ul id="present" class="plain"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="save-dialog">
+    <form id="save-form" method="dialog">
+      <h2 id="save-title"></h2>
+      <label>Meaning
+        <textarea name="def" rows="2" required></textarea>
+      </label>
+      <label>Note to self <span class="muted small">(when or how you'd use it, optional)</span>
+        <input name="note" placeholder="e.g. for describing a crowd's mood">
+      </label>
+      <div>
+        <div class="label-row">
+          <span>Fits where I'd usually write…</span>
+          <span class="muted small">click a word to switch it off</span>
+        </div>
+        <div id="fit-chips" class="chips"></div>
+        <div class="add-fit">
+          <input id="fit-add" placeholder="Add a word or short phrase">
+          <button type="button" id="fit-add-btn">Add</button>
+        </div>
+        <p id="fit-loading" class="muted small" hidden>Finding similar words…</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="save-delete" class="danger" hidden>Remove from my words</button>
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button class="primary" value="save" id="save-ok">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="js/words.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

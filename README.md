@@ -1,5 +1,9 @@
 # Money
 
+> This repository also holds **Word Book**, a dictionary that tracks the words
+> you look up and suggests your saved words while you write. See
+> [`dictionary/`](dictionary/README.md).
+
 A small expense tracker that works like a monthly money spreadsheet, but fills
 itself in from your bank report.
 
